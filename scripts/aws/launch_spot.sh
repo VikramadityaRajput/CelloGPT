@@ -17,9 +17,9 @@ set -euo pipefail
 : "${REPO_URL:?Set REPO_URL=<git-clone-url>}"
 : "${IAM_PROFILE:?Set IAM_PROFILE=<ec2-instance-profile-name>}"
 
-REGION="${REGION:-us-east-1}"
-INSTANCE_TYPE="${INSTANCE_TYPE:-g6.xlarge}"     # 1x NVIDIA L4 24GB (~$0.30-0.40/hr Spot)
-MAX_SPOT_PRICE="${MAX_SPOT_PRICE:-0.55}"        # hard ceiling $/hr
+REGION="${REGION:-us-east-2}"
+INSTANCE_TYPE="${INSTANCE_TYPE:-g6.xlarge}"     # 1x NVIDIA L4 24GB (~$0.54-0.63/hr Spot in us-east-2)
+MAX_SPOT_PRICE="${MAX_SPOT_PRICE:-0.75}"        # hard ceiling $/hr
 EBS_SIZE_GB="${EBS_SIZE_GB:-30}"
 CONFIG="${CONFIG:-configs/train_15m_aws.yaml}"
 PREFIX="${PREFIX:-cello-gpt}"

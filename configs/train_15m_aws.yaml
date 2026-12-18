@@ -23,7 +23,7 @@ train:
   betas: [0.9, 0.95]
   eps: 1.0e-8
   warmup_steps: 200
-  max_steps: 5000           # early stop on val PPL plateau
+  max_steps: 8000           # ~524M tokens over 7.55M-token expanded shard; early stop via best_val.pt
   grad_clip: 1.0
   eval_interval: 250
   ckpt_interval: 250        # sync to S3 immediately
