@@ -46,16 +46,27 @@ export PREFIX="${PREFIX}"
 export CONFIG="${CONFIG}"
 export AUTO_SHUTDOWN=1
 
+_userdata_trap() {
+  local code=\$?
+  trap - EXIT ERR INT TERM
+  aws s3 cp /var/log/cellogpt-userdata.log "s3://${BUCKET}/${PREFIX}/logs/userdata.log" --only-show-errors || true
+  if [[ "\${AUTO_SHUTDOWN}" == "1" ]]; then
+    sudo shutdown -h now || true
+  fi
+  exit "\${code}"
+}
+trap _userdata_trap EXIT ERR INT TERM
+
 cd /home/ubuntu
 if [[ ! -d CelloGPT ]]; then
   git clone "${REPO_URL}" CelloGPT
 fi
 cd CelloGPT
 
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -e .
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="/root/.local/bin:/home/ubuntu/.local/bin:\${PATH}"
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e .
 
 PYTHON_BIN="/home/ubuntu/CelloGPT/.venv/bin/python" bash scripts/aws/run_train_job.sh
 EOF
