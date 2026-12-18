@@ -14,7 +14,7 @@ pytest
 ## Status
 
 - [x] Phase 0 — Repository scaffold & environment
-- [ ] Phase 1 — Data pipeline & REMI-Cello tokenizer
+- [x] Phase 1 — Data pipeline & REMI-Cello tokenizer
 - [ ] Phase 2 — Model architecture & local MPS sanity check
 - [ ] Phase 3 — AWS Spot infrastructure & baseline training
 - [ ] Phase 4 — Constrained inference, evaluation & MusicXML export
