@@ -87,7 +87,7 @@ INSTANCE_ID="$(aws ec2 run-instances \
   --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=${EBS_SIZE_GB},VolumeType=gp3,DeleteOnTermination=true}" \
   --user-data "file://${USER_DATA_FILE}" \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=cello-gpt-train},{Key=Project,Value=cello-gpt}]" \
-  "${KEY_ARGS[@]}" \
+  ${KEY_ARGS[@]+"${KEY_ARGS[@]}"} \
   --query "Instances[0].InstanceId" \
   --output text)"
 
