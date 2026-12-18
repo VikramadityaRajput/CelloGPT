@@ -57,13 +57,14 @@ def _sample_piece() -> Piece:
 
 def test_vocab_structure_and_size():
     tok = RemiCelloTokenizer()
-    assert len(tok) == 112
+    assert len(tok) == 115
     assert len(tok) <= 128
     assert tok.itos[0] == "<PAD>"
     assert tok.itos[1] == "<BOS>"
     assert tok.itos[2] == "<EOS>"
     assert tok.itos[3] == "<UNK>"
     assert tok.itos[4] == "<BAR>"
+    assert len(tok.ranges["STYLE"]) == 3
     assert len(tok.ranges["PITCH"]) == MAX_PITCH - MIN_PITCH + 1 == 46
     assert len(tok.ranges["POS"]) == 16
     assert len(tok.ranges["DUR"]) == 32
@@ -76,9 +77,11 @@ def test_roundtrip_fidelity():
     piece = _sample_piece()
     ids = tok.encode(piece)
     assert ids[0] == tok.bos_id
+    assert ids[1] == tok.style_id("SOLO")
     assert ids[-1] == tok.eos_id
 
     decoded = tok.decode(ids, strict=True)
+    assert decoded.style == piece.style
     assert len(decoded.bars) == len(piece.bars)
     for orig_bar, dec_bar in zip(piece.bars, decoded.bars):
         assert dec_bar.ts == orig_bar.ts

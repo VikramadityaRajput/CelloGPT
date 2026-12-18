@@ -96,10 +96,12 @@ def main() -> None:
                 file_path,
                 piece_id=piece_id,
                 work_id=rec["work_id"],
+                target_program=rec.get("target_program"),
                 composer=rec.get("composer", ""),
                 title=rec.get("title", ""),
                 source=rec.get("source", ""),
                 license=rec.get("license", ""),
+                style=rec.get("style", "SOLO"),
             )
         except (IngestError, Exception) as exc:
             skipped.append({"path": rel_path, "reason": str(exc)})
@@ -119,10 +121,15 @@ def main() -> None:
         if len(skipped) > 15:
             log.info("  ... and %d more skipped", len(skipped) - 15)
 
-    # 2. Strict piece-level (work_id) split
-    train_raw, val_pieces = split_by_work(pieces, val_frac=args.val_frac, seed=args.seed)
-    train_works = {p.work_id for p in train_raw}
+    # 2. Strict piece-level (work_id) split — validation is 100% held-out SOLO cello works
+    solo_pieces = [p for p in pieces if p.style == "SOLO"]
+    extra_pieces = [p for p in pieces if p.style != "SOLO"]
+    train_solo, val_pieces = split_by_work(solo_pieces, val_frac=args.val_frac, seed=args.seed)
     val_works = {p.work_id for p in val_pieces}
+    # Guard against any extra piece sharing a work_id with a validation work
+    extra_train = [p for p in extra_pieces if p.work_id not in val_works]
+    train_raw = train_solo + extra_train
+    train_works = {p.work_id for p in train_raw}
     assert not (train_works & val_works), "work_id leakage detected!"
 
     # 3. Key transposition augmentation (train ONLY)

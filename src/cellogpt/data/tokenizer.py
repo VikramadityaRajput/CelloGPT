@@ -17,11 +17,13 @@ from itertools import groupby
 from pathlib import Path
 
 from .schema import (
+    DEFAULT_STYLE,
     MAX_DURATION,
     MAX_PITCH,
     MAX_POSITIONS,
     MIN_PITCH,
     N_VELOCITY_BINS,
+    STYLES,
     TIME_SIGNATURES,
     Bar,
     Note,
@@ -34,6 +36,7 @@ BAR = "<BAR>"
 
 def _build_vocab() -> list[str]:
     toks = [PAD, BOS, EOS, UNK, BAR]
+    toks += [f"<STYLE_{s}>" for s in STYLES]
     toks += [f"<TS_{ts}>" for ts in TIME_SIGNATURES]
     toks += [f"<POS_{i}>" for i in range(MAX_POSITIONS)]
     toks += [f"<PITCH_{p}>" for p in range(MIN_PITCH, MAX_PITCH + 1)]
@@ -56,7 +59,7 @@ class RemiCelloTokenizer:
         self.bar_id = self.stoi[BAR]
         # Contiguous id ranges per category (used by constrained decoding).
         self.ranges: dict[str, range] = {}
-        for kind in ("TS", "POS", "PITCH", "DUR", "VEL"):
+        for kind in ("STYLE", "TS", "POS", "PITCH", "DUR", "VEL"):
             ids = [i for i, t in enumerate(self.itos) if t.startswith(f"<{kind}_")]
             self.ranges[kind] = range(ids[0], ids[-1] + 1)
 
@@ -64,6 +67,9 @@ class RemiCelloTokenizer:
         return len(self.itos)
 
     # ---- id helpers -------------------------------------------------------------
+    def style_id(self, style: str) -> int:
+        return self.stoi[f"<STYLE_{style}>"]
+
     def ts_id(self, ts: str) -> int:
         return self.stoi[f"<TS_{ts}>"]
 
@@ -86,11 +92,12 @@ class RemiCelloTokenizer:
         if s in ("PAD", "BOS", "EOS", "UNK", "BAR"):
             return Token(s)
         kind, _, val = s.partition("_")
-        return Token(kind, val if kind == "TS" else int(val))
+        return Token(kind, val if kind in ("TS", "STYLE") else int(val))
 
     # ---- encode -----------------------------------------------------------------
     def encode(self, piece: Piece, add_bos: bool = True, add_eos: bool = True) -> list[int]:
         out: list[int] = [self.bos_id] if add_bos else []
+        out.append(self.style_id(piece.style))
         cur_ts: str | None = None
         cur_vel: int | None = None
         for bar in piece.bars:
@@ -117,6 +124,7 @@ class RemiCelloTokenizer:
     def decode(self, ids: list[int], strict: bool = False, piece_id: str = "decoded") -> Piece:
         """Rebuild a Piece. Non-strict mode skips grammar violations (for model output)."""
         bars: list[Bar] = []
+        style = DEFAULT_STYLE
         cur_ts = "4_4"
         cur_vel: int | None = None
         pos: int | None = None
@@ -134,6 +142,12 @@ class RemiCelloTokenizer:
                 continue
             if k == "EOS":
                 break
+            if k == "STYLE":
+                if bars:
+                    bad(f"STYLE after BAR at {i}")
+                    continue
+                style = str(tok.value)
+                continue
             if k == "BAR":
                 if pending_pitch is not None:
                     bad(f"pitch without duration before BAR at {i}")
@@ -182,7 +196,7 @@ class RemiCelloTokenizer:
 
         for b in bars:
             b.notes = [n if n.vel >= 0 else Note(n.pos, n.pitch, n.dur, DEFAULT_VELOCITY) for n in b.notes]
-        return Piece(piece_id=piece_id, work_id=piece_id, bars=bars)
+        return Piece(piece_id=piece_id, work_id=piece_id, bars=bars, style=style)
 
     # ---- persistence ------------------------------------------------------------
     def save(self, path: str | Path) -> None:

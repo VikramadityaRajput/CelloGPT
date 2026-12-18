@@ -83,19 +83,25 @@ def _vel_bin(midi_velocity: float) -> int:
     return max(0, min(N_VELOCITY_BINS - 1, int(midi_velocity) * N_VELOCITY_BINS // 128))
 
 
-def extract_midi(path: Path) -> tuple[list[RawNote], list[RawTS], float]:
+def extract_midi(path: Path, target_program: int | None = None) -> tuple[list[RawNote], list[RawTS], float]:
     import pretty_midi
 
     pm = pretty_midi.PrettyMIDI(str(path))
     res = pm.resolution
     notes: list[RawNote] = []
+    matched_tracks = 0
     for inst in pm.instruments:
         if inst.is_drum:
             continue
+        if target_program is not None and inst.program != target_program:
+            continue
+        matched_tracks += 1
         for n in inst.notes:
             on = pm.time_to_tick(n.start) / res
             off = pm.time_to_tick(n.end) / res
             notes.append(RawNote(on, off - on, n.pitch, _vel_bin(n.velocity)))
+    if target_program is not None and matched_tracks == 0:
+        raise IngestError(f"no track with GM program {target_program}")
     ts = [RawTS(pm.time_to_tick(t.time) / res, t.numerator, t.denominator) for t in pm.time_signature_changes]
     return notes, ts, -1.0  # pickup unknown for MIDI -> inferred later
 
@@ -256,11 +262,17 @@ def to_bars(qnotes: list[tuple[int, int, int, int]], ts_events: list[RawTS], pic
     return bars
 
 
-def ingest_file(path: str | Path, piece_id: str, work_id: str, **meta: str) -> Piece:
+def ingest_file(
+    path: str | Path,
+    piece_id: str,
+    work_id: str,
+    target_program: int | None = None,
+    **meta: str,
+) -> Piece:
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix in (".mid", ".midi"):
-        raw, ts, pickup_q = extract_midi(path)
+        raw, ts, pickup_q = extract_midi(path, target_program=target_program)
     elif suffix in (".mxl", ".musicxml", ".xml"):
         raw, ts, pickup_q = extract_musicxml(path)
     else:

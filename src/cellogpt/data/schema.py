@@ -27,6 +27,8 @@ TIME_SIGNATURES: dict[str, int] = {
     "3_8": 6,
 }
 MAX_POSITIONS = 16
+STYLES = ("SOLO", "CHAMBER", "SOLO_STRING")
+DEFAULT_STYLE = "SOLO"
 
 
 @dataclass(frozen=True, order=True)
@@ -56,6 +58,7 @@ class Piece:
     title: str = ""
     source: str = ""
     license: str = ""
+    style: str = DEFAULT_STYLE
     transpose: int = 0
 
     def pitches(self) -> list[int]:
