@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Data & artifacts (synced via S3, never committed)
+data/raw/*
+data/processed/*
+data/shards/*
+!data/**/.gitkeep
+outputs/*
+!outputs/.gitkeep
+checkpoints/
+logs/
+*.pt
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

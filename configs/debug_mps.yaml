@@ -1,0 +1,41 @@
+# ~1.5M param config for local MacBook Pro (Apple Silicon MPS) debugging.
+run_name: debug_mps
+
+model:
+  vocab_size: 128
+  max_seq_len: 512
+  n_layers: 4
+  n_heads: 4
+  d_model: 192
+  d_ff: 512
+  dropout: 0.1
+  rope_theta: 10000.0
+  norm_eps: 1.0e-6
+
+train:
+  device: mps
+  precision: float32        # bfloat16 if supported
+  micro_batch_size: 8
+  grad_accum_steps: 2
+  learning_rate: 6.0e-4
+  min_lr: 6.0e-5
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  warmup_steps: 50
+  max_steps: 500
+  grad_clip: 1.0
+  eval_interval: 100
+  ckpt_interval: 250
+  seed: 1337
+
+paths:
+  shards_dir: data/shards
+  ckpt_dir: checkpoints
+  log_dir: logs
+  output_dir: outputs
+
+s3:
+  enabled: false
+  bucket: null
+  prefix: cello-gpt

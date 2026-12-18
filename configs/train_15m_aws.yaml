@@ -1,0 +1,41 @@
+# ~15M param baseline for AWS EC2 Spot GPU (g6.xlarge L4 / g5.xlarge A10G).
+run_name: train_15m_aws
+
+model:
+  vocab_size: 128
+  max_seq_len: 1024
+  n_layers: 8
+  n_heads: 8
+  d_model: 512
+  d_ff: 1376                # ~8/3 * d_model, multiple of 32
+  dropout: 0.15
+  rope_theta: 10000.0
+  norm_eps: 1.0e-6
+
+train:
+  device: cuda
+  precision: bfloat16       # AMP on L4/A10G
+  micro_batch_size: 16
+  grad_accum_steps: 4       # effective batch = 64 seqs / ~65K tokens
+  learning_rate: 4.0e-4
+  min_lr: 4.0e-5
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  warmup_steps: 200
+  max_steps: 5000           # early stop on val PPL plateau
+  grad_clip: 1.0
+  eval_interval: 250
+  ckpt_interval: 250        # sync to S3 immediately
+  seed: 1337
+
+paths:
+  shards_dir: data/shards
+  ckpt_dir: checkpoints
+  log_dir: logs
+  output_dir: outputs
+
+s3:
+  enabled: true
+  bucket: null              # set via config or CELLOGPT_S3_BUCKET env var
+  prefix: cello-gpt
