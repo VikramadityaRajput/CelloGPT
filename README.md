@@ -16,6 +16,6 @@ pytest
 - [x] Phase 0 — Repository scaffold & environment
 - [x] Phase 1 — Data pipeline & REMI-Cello tokenizer
 - [x] Phase 2 — Model architecture & local MPS sanity check
-- [ ] Phase 3 — AWS Spot infrastructure & baseline training
-- [ ] Phase 4 — Constrained inference, evaluation & MusicXML export
+- [ ] Phase 3 — AWS Spot infrastructure & baseline training *(scripts & S3 shards ready; awaiting AWS GPU quota)*
+- [x] Phase 4 — Constrained inference, evaluation & MusicXML export
 - [ ] Phase 5 — Engraving, recording & portfolio package
