@@ -20,7 +20,7 @@ set -euo pipefail
 REGION="${REGION:-us-east-2}"
 INSTANCE_TYPE="${INSTANCE_TYPE:-g6.xlarge}"     # 1x NVIDIA L4 24GB (~$0.54-0.63/hr Spot in us-east-2)
 MAX_SPOT_PRICE="${MAX_SPOT_PRICE:-0.75}"        # hard ceiling $/hr
-EBS_SIZE_GB="${EBS_SIZE_GB:-30}"
+EBS_SIZE_GB="${EBS_SIZE_GB:-75}"                # DLAMI root snapshot minimum is 75GB (deleted on termination)
 CONFIG="${CONFIG:-configs/train_15m_aws.yaml}"
 PREFIX="${PREFIX:-cello-gpt}"
 KEY_NAME="${KEY_NAME:-}"
