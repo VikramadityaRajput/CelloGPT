@@ -79,6 +79,8 @@ def main() -> None:
     records = load_manifests(args.raw_dir)
     if not records:
         raise SystemExit(f"No manifest_*.jsonl records found in {args.raw_dir}. Run scripts/fetch_data.py first.")
+    # Process SOLO records first so dedup always preserves SOLO over CHAMBER/SOLO_STRING duplicates
+    records.sort(key=lambda r: (0 if r.get("style", "SOLO") == "SOLO" else 1))
 
     # 1. Ingest & deduplicate
     pieces: list[Piece] = []
