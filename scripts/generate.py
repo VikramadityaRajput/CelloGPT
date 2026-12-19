@@ -39,7 +39,14 @@ def main() -> None:
     ap.add_argument("--checkpoint", required=True, type=Path, help="Path to trained .pt checkpoint")
     ap.add_argument("--out-dir", type=Path, default=Path("outputs"))
     ap.add_argument("--run-name", default="cello_sample")
-    ap.add_argument("--motif", default="c_major", choices=["c_major", "d_minor", "g_major", "a_minor", "empty"])
+    ap.add_argument(
+        "--motif",
+        default="romantic_cantabile",
+        choices=[
+            "c_major", "d_minor", "g_major", "a_minor",
+            "romantic_cantabile", "concerto_heroic", "elegy_3_4", "baroque_16ths", "empty",
+        ],
+    )
     ap.add_argument("--ts", default="4_4", choices=["4_4", "3_4", "2_4", "6_8", "3_8"])
     ap.add_argument("--temperature", type=float, default=0.9)
     ap.add_argument("--top_k", "--top-k", dest="top_k", type=int, default=40)
