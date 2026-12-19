@@ -19,7 +19,8 @@ set -euo pipefail
 
 REGION="${REGION:-us-east-2}"
 INSTANCE_TYPE="${INSTANCE_TYPE:-g6.xlarge}"     # 1x NVIDIA L4 24GB (~$0.54-0.63/hr Spot in us-east-2)
-MAX_SPOT_PRICE="${MAX_SPOT_PRICE:-0.75}"        # hard ceiling $/hr
+MARKET="${MARKET:-spot}"                        # "spot" or "on-demand"
+MAX_SPOT_PRICE="${MAX_SPOT_PRICE:-0.75}"        # hard ceiling $/hr (spot only)
 EBS_SIZE_GB="${EBS_SIZE_GB:-75}"                # DLAMI root snapshot minimum is 75GB (deleted on termination)
 CONFIG="${CONFIG:-configs/train_15m_aws.yaml}"
 PREFIX="${PREFIX:-cello-gpt}"
@@ -76,12 +77,19 @@ if [[ -n "${KEY_NAME}" ]]; then
   KEY_ARGS=(--key-name "${KEY_NAME}")
 fi
 
-echo "[launch_spot] Launching Spot ${INSTANCE_TYPE} (max \$${MAX_SPOT_PRICE}/hr, ${EBS_SIZE_GB}GB gp3, terminate-on-shutdown)..."
+MARKET_ARGS=()
+if [[ "${MARKET}" == "spot" ]]; then
+  MARKET_ARGS=(--instance-market-options "MarketType=spot,SpotOptions={MaxPrice=${MAX_SPOT_PRICE},SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}")
+  echo "[launch_spot] Launching Spot ${INSTANCE_TYPE} (max \$${MAX_SPOT_PRICE}/hr, ${EBS_SIZE_GB}GB gp3, terminate-on-shutdown)..."
+else
+  echo "[launch_spot] Launching On-Demand ${INSTANCE_TYPE} (${EBS_SIZE_GB}GB gp3, terminate-on-shutdown)..."
+fi
+
 INSTANCE_ID="$(aws ec2 run-instances \
   --region "${REGION}" \
   --image-id "${AMI_ID}" \
   --instance-type "${INSTANCE_TYPE}" \
-  --instance-market-options "MarketType=spot,SpotOptions={MaxPrice=${MAX_SPOT_PRICE},SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}" \
+  ${MARKET_ARGS[@]+"${MARKET_ARGS[@]}"} \
   --instance-initiated-shutdown-behavior terminate \
   --iam-instance-profile "Name=${IAM_PROFILE}" \
   --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=${EBS_SIZE_GB},VolumeType=gp3,DeleteOnTermination=true}" \
@@ -91,5 +99,5 @@ INSTANCE_ID="$(aws ec2 run-instances \
   --query "Instances[0].InstanceId" \
   --output text)"
 
-echo "[launch_spot] Launched Spot instance: ${INSTANCE_ID} in ${REGION}"
+echo "[launch_spot] Launched ${MARKET} instance: ${INSTANCE_ID} in ${REGION}"
 echo "[launch_spot] Monitor S3 logs with: aws s3 cp s3://${BUCKET}/${PREFIX}/logs/train_metrics.jsonl -"
