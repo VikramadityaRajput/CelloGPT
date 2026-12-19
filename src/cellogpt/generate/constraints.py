@@ -27,11 +27,14 @@ class ConstraintConfig:
     enable_range_mask: bool = True
     enable_leap_penalty: bool = True
     enable_double_stop_cap: bool = True
+    enable_repeat_penalty: bool = True
     min_pitch: int = MIN_PITCH
     max_pitch: int = MAX_PITCH
     leap_penalty: float = 2.5
     extreme_leap_penalty: float = 6.0
     double_stop_wide_penalty: float = 4.0
+    max_pitch_repeats: int = 2
+    repeat_penalty: float = 2.5
     max_concurrent_pitches: int = 2
     min_bars_before_eos: int = 4
 
@@ -51,6 +54,7 @@ class CelloConstraintState:
         self.cur_pos: int | None = None
         self.pitches_at_pos: list[int] = []
         self.last_pitch: int | None = None
+        self.consecutive_pitch_count: int = 0
 
         # Precompute pitch token ID -> MIDI pitch map
         self._pitch_id_to_midi: dict[int, int] = {
@@ -86,6 +90,12 @@ class CelloConstraintState:
             self.state = "AFTER_POS"
         elif k == "PITCH":
             p = int(tok.value)
+            # Only update consecutive-repeat counter on the first pitch of a new onset
+            if not self.pitches_at_pos:
+                if p == self.last_pitch:
+                    self.consecutive_pitch_count += 1
+                else:
+                    self.consecutive_pitch_count = 1
             self.pitches_at_pos.append(p)
             self.last_pitch = p
             self.state = "AFTER_PITCH"
@@ -188,5 +198,17 @@ class CelloConstraintState:
                     out[tid] = out[tid] - self.cfg.extreme_leap_penalty
                 elif jump > 12:
                     out[tid] = out[tid] - self.cfg.leap_penalty
+
+        # 5. Consecutive same-pitch repetition penalty (breaks Trommelbass / degeneration loops)
+        if (
+            self.cfg.enable_repeat_penalty
+            and not in_double_stop
+            and self.last_pitch is not None
+            and self.consecutive_pitch_count >= self.cfg.max_pitch_repeats
+        ):
+            rep_tid = self.tok.pitch_id(self.last_pitch)
+            if torch.isfinite(out[rep_tid]):
+                excess = self.consecutive_pitch_count - self.cfg.max_pitch_repeats + 1
+                out[rep_tid] = out[rep_tid] - (self.cfg.repeat_penalty * excess)
 
         return out

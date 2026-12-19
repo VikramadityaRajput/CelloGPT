@@ -128,6 +128,26 @@ def test_double_stop_cap_enforced():
         assert not torch.isfinite(masked[tid])
 
 
+def test_consecutive_pitch_repeat_penalty():
+    """Repeating the same pitch >= max_pitch_repeats times progressively lowers its logit."""
+    tok = RemiCelloTokenizer()
+    state = CelloConstraintState(tok, ConstraintConfig(max_pitch_repeats=2, repeat_penalty=2.5))
+    state.feed_prompt([
+        tok.bos_id, tok.style_id("SOLO"), tok.bar_id, tok.ts_id("4_4"),
+        tok.pos_id(0), tok.pitch_id(53), tok.dur_id(2),
+        tok.pos_id(2), tok.pitch_id(53), tok.dur_id(2),
+        tok.pos_id(4),
+    ])
+    out2 = state.apply(torch.zeros(128))
+    assert out2[tok.pitch_id(53)].item() == -2.5
+    assert out2[tok.pitch_id(55)].item() == 0.0
+
+    # A 3rd consecutive F3 doubles the penalty
+    state.feed_prompt([tok.pitch_id(53), tok.dur_id(2), tok.pos_id(6)])
+    out3 = state.apply(torch.zeros(128))
+    assert out3[tok.pitch_id(53)].item() == -5.0
+
+
 def test_constrained_generation_and_musicxml_export(tmp_path: Path):
     """End-to-end: random tiny model + constraints produces 100% grammar-valid, playable MusicXML."""
     torch.manual_seed(0)
