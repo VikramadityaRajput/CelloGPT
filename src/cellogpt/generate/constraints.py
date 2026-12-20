@@ -28,6 +28,7 @@ class ConstraintConfig:
     enable_leap_penalty: bool = True
     enable_double_stop_cap: bool = True
     enable_repeat_penalty: bool = True
+    enable_rhythm_anti_loop: bool = True
     min_pitch: int = MIN_PITCH
     max_pitch: int = MAX_PITCH
     leap_penalty: float = 2.5
@@ -35,6 +36,8 @@ class ConstraintConfig:
     double_stop_wide_penalty: float = 4.0
     max_pitch_repeats: int = 2
     repeat_penalty: float = 2.5
+    rhythm_loop_penalty: float = 2.5
+    max_consecutive_double_stops: int = 2
     double_stop_boost: float = 0.0
     max_concurrent_pitches: int = 2
     min_bars_before_eos: int = 4
@@ -56,6 +59,9 @@ class CelloConstraintState:
         self.pitches_at_pos: list[int] = []
         self.last_pitch: int | None = None
         self.consecutive_pitch_count: int = 0
+        self.consecutive_double_stops: int = 0
+        self.cur_bar_rhythm: list[tuple[int, int]] = []  # (pos, dur) pairs in current bar
+        self.prev_bar_rhythms: list[tuple[tuple[int, int], ...]] = []  # last 2 completed bars
 
         # Precompute pitch token ID -> MIDI pitch map
         self._pitch_id_to_midi: dict[int, int] = {
@@ -77,6 +83,11 @@ class CelloConstraintState:
         if k == "STYLE":
             self.state = "AFTER_STYLE"
         elif k == "BAR":
+            if self.bar_count > 0:
+                self.prev_bar_rhythms.append(tuple(self.cur_bar_rhythm))
+                if len(self.prev_bar_rhythms) > 2:
+                    self.prev_bar_rhythms.pop(0)
+            self.cur_bar_rhythm = []
             self.bar_count += 1
             self.cur_pos = None
             self.pitches_at_pos = []
@@ -86,6 +97,10 @@ class CelloConstraintState:
             self.bar_len = TIME_SIGNATURES[self.cur_ts]
             self.state = "AFTER_TS"
         elif k == "POS":
+            if len(self.pitches_at_pos) >= 2:
+                self.consecutive_double_stops += 1
+            elif len(self.pitches_at_pos) == 1:
+                self.consecutive_double_stops = 0
             self.cur_pos = int(tok.value)
             self.pitches_at_pos = []
             self.state = "AFTER_POS"
@@ -101,6 +116,8 @@ class CelloConstraintState:
             self.last_pitch = p
             self.state = "AFTER_PITCH"
         elif k == "DUR":
+            if self.cur_pos is not None and len(self.pitches_at_pos) == 1:
+                self.cur_bar_rhythm.append((self.cur_pos, int(tok.value)))
             self.state = "AFTER_DUR"
         elif k == "VEL":
             self.state = "AFTER_VEL"
@@ -187,7 +204,11 @@ class CelloConstraintState:
             if not torch.isfinite(out[tid]):
                 continue
             if in_double_stop and self.cfg.enable_double_stop_cap:
-                if len(self.pitches_at_pos) >= self.cfg.max_concurrent_pitches or midi in self.pitches_at_pos:
+                if (
+                    len(self.pitches_at_pos) >= self.cfg.max_concurrent_pitches
+                    or self.consecutive_double_stops >= self.cfg.max_consecutive_double_stops
+                    or midi in self.pitches_at_pos
+                ):
                     out[tid] = float("-inf")
                     continue
                 p0 = self.pitches_at_pos[0]
@@ -215,5 +236,26 @@ class CelloConstraintState:
             if torch.isfinite(out[rep_tid]):
                 excess = self.consecutive_pitch_count - self.cfg.max_pitch_repeats + 1
                 out[rep_tid] = out[rep_tid] - (self.cfg.repeat_penalty * excess)
+
+        # 6. Bar-rhythm anti-loop: if the last 2 bars shared an identical (pos, dur) template
+        #    and the current bar is copying it again, penalize the matching next POS/DUR token.
+        if (
+            self.cfg.enable_rhythm_anti_loop
+            and len(self.prev_bar_rhythms) == 2
+            and self.prev_bar_rhythms[0] == self.prev_bar_rhythms[1]
+            and len(self.prev_bar_rhythms[1]) > 0
+        ):
+            template = self.prev_bar_rhythms[1]
+            k_idx = len(self.cur_bar_rhythm)
+            if tuple(self.cur_bar_rhythm) == template[:k_idx] and k_idx < len(template):
+                next_pos, next_dur = template[k_idx]
+                if self.state in ("AFTER_BAR", "AFTER_TS", "AFTER_DUR", "AFTER_VEL"):
+                    pos_tid = self.tok.pos_id(next_pos)
+                    if torch.isfinite(out[pos_tid]):
+                        out[pos_tid] = out[pos_tid] - self.cfg.rhythm_loop_penalty
+                elif self.state == "AFTER_PITCH" and self.cur_pos == next_pos:
+                    dur_tid = self.tok.dur_id(next_dur)
+                    if torch.isfinite(out[dur_tid]):
+                        out[dur_tid] = out[dur_tid] - self.cfg.rhythm_loop_penalty
 
         return out

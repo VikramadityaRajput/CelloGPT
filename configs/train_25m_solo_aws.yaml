@@ -1,0 +1,42 @@
+# 25.4M param run trained from scratch on 100% SOLO + SOLO_STRING (zero CHAMBER accompaniment).
+# ~4.71M tokens -> 1000 steps (~13.8 epochs, ~16 min on g6.xlarge L4, ~$0.15 Spot).
+run_name: train_25m_solo_aws
+
+model:
+  vocab_size: 128
+  max_seq_len: 1024
+  n_layers: 8
+  n_heads: 8
+  d_model: 512
+  d_ff: 1376
+  dropout: 0.20
+  rope_theta: 10000.0
+  norm_eps: 1.0e-6
+
+train:
+  device: cuda
+  precision: bfloat16
+  micro_batch_size: 16
+  grad_accum_steps: 4       # effective batch = 64 seqs / 65K tokens
+  learning_rate: 3.5e-4
+  min_lr: 3.5e-5
+  weight_decay: 0.12
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  warmup_steps: 100
+  max_steps: 1000
+  grad_clip: 1.0
+  eval_interval: 100
+  ckpt_interval: 200
+  seed: 1337
+
+paths:
+  shards_dir: data/shards
+  ckpt_dir: checkpoints
+  log_dir: logs
+  output_dir: outputs
+
+s3:
+  enabled: true
+  bucket: null
+  prefix: cello-gpt-solo-v2

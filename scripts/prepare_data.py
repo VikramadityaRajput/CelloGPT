@@ -74,9 +74,13 @@ def main() -> None:
     ap.add_argument("--val-frac", type=float, default=0.10)
     ap.add_argument("--max-shift", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1337)
+    ap.add_argument("--exclude-styles", nargs="*", default=[], help="Styles to drop (e.g. CHAMBER)")
     args = ap.parse_args()
 
     records = load_manifests(args.raw_dir)
+    if args.exclude_styles:
+        excl = set(args.exclude_styles)
+        records = [r for r in records if r.get("style", "SOLO") not in excl]
     if not records:
         raise SystemExit(f"No manifest_*.jsonl records found in {args.raw_dir}. Run scripts/fetch_data.py first.")
     # Process SOLO records first so dedup always preserves SOLO over CHAMBER/SOLO_STRING duplicates
