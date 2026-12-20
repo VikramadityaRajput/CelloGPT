@@ -29,6 +29,10 @@ TIME_SIGNATURES: dict[str, int] = {
 MAX_POSITIONS = 16
 STYLES = ("SOLO", "CHAMBER", "SOLO_STRING")
 DEFAULT_STYLE = "SOLO"
+ERAS = ("BAROQUE", "CLASSICAL", "ROMANTIC")
+REGISTERS = ("LOW", "MID", "HIGH")
+DENSITIES = ("LOW", "MID", "HIGH")
+DOUBLE_STOPS = ("NO", "YES")
 
 
 @dataclass(frozen=True, order=True)
@@ -59,6 +63,10 @@ class Piece:
     source: str = ""
     license: str = ""
     style: str = DEFAULT_STYLE
+    era: str = "ROMANTIC"
+    register: str = "MID"
+    density: str = "MID"
+    double_stops: str = "NO"
     transpose: int = 0
 
     def pitches(self) -> list[int]:
@@ -77,3 +85,51 @@ class Piece:
         d = json.loads(line)
         d["bars"] = [Bar(b["ts"], [Note(*n) for n in b["notes"]]) for b in d["bars"]]
         return cls(**d)
+
+
+def infer_controls(piece: Piece) -> tuple[str, str, str, str]:
+    """Deterministically infer (era, register, density, double_stops) from metadata & notes."""
+    import re
+    from collections import Counter
+
+    text = f"{piece.composer} {piece.title} {piece.work_id}".lower()
+    if re.search(
+        r"bach|vivaldi|handel|händel|corelli|purcell|telemann|marcello|gabrielli|"
+        r"marais|vitali|tartini|dall'?abaco|supriani|colombi|baroque|gamba",
+        text,
+    ):
+        era = "BAROQUE"
+    elif re.search(
+        r"haydn|mozart|beethoven|boccherini|duport|br[eé]val|romberg|sacchini|martini|benda",
+        text,
+    ):
+        era = "CLASSICAL"
+    else:
+        era = "ROMANTIC"
+
+    pitches = piece.pitches()
+    max_p = max(pitches) if pitches else 60
+    if max_p >= 72:  # C5+ (thumb position)
+        register = "HIGH"
+    elif max_p >= 64:  # E4..B4 (tenor clef)
+        register = "MID"
+    else:
+        register = "LOW"
+
+    n_bars = max(1, len(piece.bars))
+    notes_per_bar = len(pitches) / n_bars
+    if notes_per_bar >= 9.0:
+        density = "HIGH"
+    elif notes_per_bar >= 4.5:
+        density = "MID"
+    else:
+        density = "LOW"
+
+    tot_onsets = 0
+    ds_onsets = 0
+    for b in piece.bars:
+        by_pos = Counter(n.pos for n in b.notes)
+        tot_onsets += len(by_pos)
+        ds_onsets += sum(1 for c in by_pos.values() if c >= 2)
+    ds = "YES" if (tot_onsets > 0 and ds_onsets / tot_onsets >= 0.02) else "NO"
+    return era, register, density, ds

@@ -39,14 +39,14 @@ def test_overfit_single_16bar_piece(tmp_path: Path):
     cfg.train.max_steps = 150
     cfg.train.warmup_steps = 10
     cfg.train.grad_accum_steps = 1
-    cfg.train.micro_batch_size = 4
+    cfg.train.micro_batch_size = 8
     cfg.train.eval_interval = 50
     cfg.train.ckpt_interval = 150
     cfg.paths.ckpt_dir = str(tmp_path / "ckpts")
     cfg.paths.log_dir = str(tmp_path / "logs")
 
     tokens = _load_16bar_snippet()
-    train_ds = TokenShardDataset(tokens, seq_len=cfg.model.max_seq_len, random_crop=True, samples_per_epoch=64)
+    train_ds = TokenShardDataset(tokens, seq_len=cfg.model.max_seq_len, random_crop=True, samples_per_epoch=64, bos_prob=0.0)
     val_ds = TokenShardDataset(tokens, seq_len=cfg.model.max_seq_len, random_crop=False)
 
     torch.manual_seed(cfg.train.seed)

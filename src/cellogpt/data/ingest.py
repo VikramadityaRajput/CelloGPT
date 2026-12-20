@@ -28,6 +28,7 @@ from .schema import (
     Bar,
     Note,
     Piece,
+    infer_controls,
 )
 
 log = logging.getLogger(__name__)
@@ -288,7 +289,9 @@ def ingest_file(
     else:
         pickup_steps = round(pickup_q * STEPS_PER_QUARTER)
     bars = to_bars(q, ts, pickup_steps)
-    return Piece(piece_id=piece_id, work_id=work_id, bars=bars, **meta)
+    piece = Piece(piece_id=piece_id, work_id=work_id, bars=bars, **meta)
+    piece.era, piece.register, piece.density, piece.double_stops = infer_controls(piece)
+    return piece
 
 
 def content_hash(piece: Piece, n: int = 256) -> str:

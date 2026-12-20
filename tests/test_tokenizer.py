@@ -57,7 +57,7 @@ def _sample_piece() -> Piece:
 
 def test_vocab_structure_and_size():
     tok = RemiCelloTokenizer()
-    assert len(tok) == 115
+    assert len(tok) == 126
     assert len(tok) <= 128
     assert tok.itos[0] == "<PAD>"
     assert tok.itos[1] == "<BOS>"
@@ -65,6 +65,10 @@ def test_vocab_structure_and_size():
     assert tok.itos[3] == "<UNK>"
     assert tok.itos[4] == "<BAR>"
     assert len(tok.ranges["STYLE"]) == 3
+    assert len(tok.ranges["ERA"]) == 3
+    assert len(tok.ranges["REG"]) == 3
+    assert len(tok.ranges["DENS"]) == 3
+    assert len(tok.ranges["DS"]) == 2
     assert len(tok.ranges["PITCH"]) == MAX_PITCH - MIN_PITCH + 1 == 46
     assert len(tok.ranges["POS"]) == 16
     assert len(tok.ranges["DUR"]) == 32

@@ -57,10 +57,10 @@ def test_fsm_enforces_valid_transitions_only():
     allowed = set(torch.where(torch.isfinite(state.apply(raw)))[0].tolist())
     assert allowed == set(tok.ranges["STYLE"]) | {tok.bar_id}
 
-    # After STYLE -> BAR only
+    # After STYLE -> ERA or BAR
     state.advance(tok.style_id("SOLO"))
     allowed = set(torch.where(torch.isfinite(state.apply(raw)))[0].tolist())
-    assert allowed == {tok.bar_id}
+    assert allowed == set(tok.ranges["ERA"]) | {tok.bar_id}
 
     # After BAR + TS_3_8 (bar length 6) -> POS_0..5 or BAR only
     state.advance(tok.bar_id)
@@ -146,6 +146,26 @@ def test_consecutive_pitch_repeat_penalty():
     state.feed_prompt([tok.pitch_id(53), tok.dur_id(2), tok.pos_id(6)])
     out3 = state.apply(torch.zeros(128))
     assert out3[tok.pitch_id(53)].item() == -5.0
+
+
+def test_parse_note_prompt_shorthand():
+    from cellogpt.generate import parse_note_prompt
+
+    tok = RemiCelloTokenizer()
+    ids = parse_note_prompt(
+        tok,
+        "C2+G2:h D3:q r:q | F#3:q. G3:e A3:h",
+        ts="4_4",
+        era="ROMANTIC",
+        register="HIGH",
+        density="MID",
+        double_stops="YES",
+    )
+    piece = tok.decode(ids, strict=True)
+    assert piece.era == "ROMANTIC" and piece.register == "HIGH" and piece.double_stops == "YES"
+    assert len(piece.bars) == 2
+    assert [n.pitch for n in piece.bars[0].notes] == [36, 43, 50]
+    assert [n.pitch for n in piece.bars[1].notes] == [54, 55, 57]
 
 
 def test_constrained_generation_and_musicxml_export(tmp_path: Path):

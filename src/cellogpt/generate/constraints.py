@@ -82,6 +82,14 @@ class CelloConstraintState:
             return
         if k == "STYLE":
             self.state = "AFTER_STYLE"
+        elif k == "ERA":
+            self.state = "AFTER_ERA"
+        elif k == "REG":
+            self.state = "AFTER_REG"
+        elif k == "DENS":
+            self.state = "AFTER_DENS"
+        elif k == "DS":
+            self.state = "AFTER_DS"
         elif k == "BAR":
             if self.bar_count > 0:
                 self.prev_bar_rhythms.append(tuple(self.cur_bar_rhythm))
@@ -131,6 +139,15 @@ class CelloConstraintState:
             allowed.extend(t.ranges["STYLE"])
             allowed.append(t.bar_id)
         elif self.state == "AFTER_STYLE":
+            allowed.extend(t.ranges["ERA"])
+            allowed.append(t.bar_id)
+        elif self.state == "AFTER_ERA":
+            allowed.extend(t.ranges["REG"])
+        elif self.state == "AFTER_REG":
+            allowed.extend(t.ranges["DENS"])
+        elif self.state == "AFTER_DENS":
+            allowed.extend(t.ranges["DS"])
+        elif self.state == "AFTER_DS":
             allowed.append(t.bar_id)
         elif self.state == "AFTER_BAR":
             allowed.extend(t.ranges["TS"])

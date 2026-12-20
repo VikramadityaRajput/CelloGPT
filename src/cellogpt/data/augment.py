@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .schema import MAX_PITCH, MIN_PITCH, Bar, Note, Piece
+from .schema import MAX_PITCH, MIN_PITCH, Bar, Note, Piece, infer_controls
 
 
 def valid_shifts(piece: Piece, max_shift: int = 6) -> list[int]:
@@ -17,7 +17,9 @@ def valid_shifts(piece: Piece, max_shift: int = 6) -> list[int]:
 
 def transpose(piece: Piece, k: int) -> Piece:
     bars = [Bar(b.ts, [Note(n.pos, n.pitch + k, n.dur, n.vel) for n in b.notes]) for b in piece.bars]
-    return replace(piece, piece_id=f"{piece.piece_id}@{k:+d}", bars=bars, transpose=piece.transpose + k)
+    shifted = replace(piece, piece_id=f"{piece.piece_id}@{k:+d}", bars=bars, transpose=piece.transpose + k)
+    shifted.era, shifted.register, shifted.density, shifted.double_stops = infer_controls(shifted)
+    return shifted
 
 
 def augment(pieces: list[Piece], max_shift: int = 6) -> list[Piece]:

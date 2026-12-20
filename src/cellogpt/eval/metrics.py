@@ -62,7 +62,7 @@ def token_stream_grammar_validity(token_ids: list[int], tok: RemiCelloTokenizer)
         if k == "EOS":
             break
         total += 1
-        if k == "STYLE":
+        if k in ("STYLE", "ERA", "REG", "DENS", "DS"):
             if not has_bar:
                 valid += 1
         elif k == "BAR":

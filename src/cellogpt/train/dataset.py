@@ -21,6 +21,8 @@ class TokenShardDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         seq_len: int,
         random_crop: bool = True,
         samples_per_epoch: int | None = None,
+        bos_id: int = 1,
+        bos_prob: float = 0.5,
     ) -> None:
         if isinstance(source, torch.Tensor):
             tokens = source.to(dtype=torch.long)
@@ -34,6 +36,14 @@ class TokenShardDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         self.seq_len = min(seq_len, int(tokens.numel()) - 1)
         self.random_crop = random_crop
         self.max_start = int(tokens.numel()) - self.seq_len - 1
+        self.bos_prob = bos_prob
+
+        # Pre-index valid <BOS> start positions so random_crop frequently sees the control header
+        if random_crop and bos_prob > 0:
+            valid_bos = torch.nonzero(tokens[: self.max_start + 1] == bos_id, as_tuple=False).squeeze(-1)
+            self.bos_starts = valid_bos if valid_bos.numel() > 0 else None
+        else:
+            self.bos_starts = None
 
         if random_crop:
             default_len = max(1, (int(tokens.numel()) - 1) // self.seq_len)
@@ -46,7 +56,11 @@ class TokenShardDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
         if self.random_crop:
-            start = int(torch.randint(0, self.max_start + 1, (1,)).item()) if self.max_start > 0 else 0
+            if self.bos_starts is not None and torch.rand(1).item() < self.bos_prob:
+                pick = int(torch.randint(0, self.bos_starts.numel(), (1,)).item())
+                start = int(self.bos_starts[pick].item())
+            else:
+                start = int(torch.randint(0, self.max_start + 1, (1,)).item()) if self.max_start > 0 else 0
         else:
             start = idx * self.seq_len
         chunk = self.tokens[start : start + self.seq_len + 1]

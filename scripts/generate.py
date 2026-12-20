@@ -20,6 +20,8 @@ from cellogpt.generate import (
     export_musicxml,
     generate_tokens,
     make_seed_prompt,
+    parse_note_prompt,
+    prompt_from_file,
 )
 from cellogpt.model import CelloGPT
 from cellogpt.train import resolve_device
@@ -47,6 +49,13 @@ def main() -> None:
             "romantic_cantabile", "concerto_heroic", "elegy_3_4", "baroque_16ths", "empty",
         ],
     )
+    ap.add_argument("--prompt-file", type=Path, default=None, help="Continue from a user .musicxml/.mxl/.mid file")
+    ap.add_argument("--prompt-bars", type=int, default=4, help="Number of opening bars to take from --prompt-file")
+    ap.add_argument("--prompt-notes", default=None, help="Shorthand notes, e.g. 'D2:q. A2:e F3:q E3:e D3:e | C2+G2:h'")
+    ap.add_argument("--era", default="ROMANTIC", choices=["BAROQUE", "CLASSICAL", "ROMANTIC"])
+    ap.add_argument("--register", default="HIGH", choices=["LOW", "MID", "HIGH"])
+    ap.add_argument("--density", default="MID", choices=["LOW", "MID", "HIGH"])
+    ap.add_argument("--double-stops", default="YES", choices=["YES", "NO"])
     ap.add_argument("--ts", default="4_4", choices=["4_4", "3_4", "2_4", "6_8", "3_8"])
     ap.add_argument("--temperature", type=float, default=0.9)
     ap.add_argument("--top_k", "--top-k", dest="top_k", type=int, default=40)
@@ -65,7 +74,39 @@ def main() -> None:
     model = load_model_from_checkpoint(args.checkpoint, device)
     tok = RemiCelloTokenizer()
 
-    prompt = make_seed_prompt(tok, motif=args.motif, ts=args.ts, style="SOLO")
+    if args.prompt_file is not None:
+        prompt = prompt_from_file(
+            tok,
+            args.prompt_file,
+            max_bars=args.prompt_bars,
+            style="SOLO",
+            era=args.era,
+            register=args.register,
+            density=args.density,
+            double_stops=args.double_stops,
+        )
+    elif args.prompt_notes is not None:
+        prompt = parse_note_prompt(
+            tok,
+            args.prompt_notes,
+            ts=args.ts,
+            style="SOLO",
+            era=args.era,
+            register=args.register,
+            density=args.density,
+            double_stops=args.double_stops,
+        )
+    else:
+        prompt = make_seed_prompt(
+            tok,
+            motif=args.motif,
+            ts=args.ts,
+            style="SOLO",
+            era=args.era,
+            register=args.register,
+            density=args.density,
+            double_stops=args.double_stops,
+        )
     ccfg = ConstraintConfig(enabled=not args.no_constraints, double_stop_boost=args.double_stop_boost)
 
     for i in range(args.num_samples):
