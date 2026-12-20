@@ -35,6 +35,7 @@ class ConstraintConfig:
     double_stop_wide_penalty: float = 4.0
     max_pitch_repeats: int = 2
     repeat_penalty: float = 2.5
+    double_stop_boost: float = 0.0
     max_concurrent_pitches: int = 2
     min_bars_before_eos: int = 4
 
@@ -190,8 +191,12 @@ class CelloConstraintState:
                     out[tid] = float("-inf")
                     continue
                 p0 = self.pitches_at_pos[0]
-                if abs(midi - p0) > 16 and midi not in OPEN_STRING_SET and p0 not in OPEN_STRING_SET:
+                interval = abs(midi - p0)
+                if interval > 16 and midi not in OPEN_STRING_SET and p0 not in OPEN_STRING_SET:
                     out[tid] = out[tid] - self.cfg.double_stop_wide_penalty
+                elif self.cfg.double_stop_boost > 0.0 and interval in (3, 4, 5, 7, 8, 9, 12) and (self.cur_pos in (0, 4, 8, 12)):
+                    # Gently boost playable consonant double stops (3rds, 4ths, 5ths, 6ths, octaves) on strong beats
+                    out[tid] = out[tid] + self.cfg.double_stop_boost
             elif self.cfg.enable_leap_penalty and self.last_pitch is not None and midi not in OPEN_STRING_SET:
                 jump = abs(midi - self.last_pitch)
                 if jump > 19:

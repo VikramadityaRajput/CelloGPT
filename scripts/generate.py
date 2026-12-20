@@ -57,6 +57,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--device", default="mps")
     ap.add_argument("--no-constraints", action="store_true", help="Disable playability & FSM constraints")
+    ap.add_argument("--double-stop-boost", type=float, default=0.0, help="Logit boost for consonant double stops on strong beats (e.g. 1.5)")
     ap.add_argument("--also-midi", action="store_true", help="Also export sibling .mid files")
     args = ap.parse_args()
 
@@ -65,7 +66,7 @@ def main() -> None:
     tok = RemiCelloTokenizer()
 
     prompt = make_seed_prompt(tok, motif=args.motif, ts=args.ts, style="SOLO")
-    ccfg = ConstraintConfig(enabled=not args.no_constraints)
+    ccfg = ConstraintConfig(enabled=not args.no_constraints, double_stop_boost=args.double_stop_boost)
 
     for i in range(args.num_samples):
         scfg = SamplingConfig(
